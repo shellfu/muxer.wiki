@@ -1,0 +1,762 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>middleware: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/shellfu/muxer/middleware/cors.go (100.0%)</option>
+				
+				<option value="file1">github.com/shellfu/muxer/middleware/gzip.go (100.0%)</option>
+				
+				<option value="file2">github.com/shellfu/muxer/middleware/recovery.go (100.0%)</option>
+				
+				<option value="file3">github.com/shellfu/muxer/options.go (100.0%)</option>
+				
+				<option value="file4">github.com/shellfu/muxer/route.go (100.0%)</option>
+				
+				<option value="file5">github.com/shellfu/muxer/router.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package middleware
+
+import (
+        "net/http"
+        "strconv"
+        "strings"
+)
+
+/*
+The corsConfig struct contains the allowed origins, methods, and headers for the CORS.
+The AllowCredentials field is used to allow or deny sending credentials such as cookies
+or HTTP authentication. The MaxAge field is used to set the maximum age of the preflight
+request cache.
+*/
+type corsConfig struct {
+        AllowedOrigins   []string
+        AllowedMethods   []string
+        AllowedHeaders   map[string]string
+        PreflightHeaders map[string]string
+        MaxAge           int
+}
+
+// CORSOption is a function that modifies the CORSConfig.
+type CORSOption func(*corsConfig)
+
+// WithAllowedOrigins sets the list of allowed origins in the CORSConfig.
+func WithAllowedOrigins(origins ...string) CORSOption <span class="cov8" title="1">{
+        return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                cfg.AllowedOrigins = origins
+        }</span>
+}
+
+// WithAllowedMethods sets the list of allowed methods in the CORSConfig.
+func WithAllowedMethods(methods ...string) CORSOption <span class="cov8" title="1">{
+        return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                cfg.AllowedMethods = methods
+        }</span>
+}
+
+// WithAllowedHeaders sets the list of allowed headers in the CORSConfig.
+// This function takes a slice of strings representing the allowed headers.
+// It creates a new map with the header names as keys and empty string values.
+// The map is then set as the AllowedHeaders field in the corsConfig struct.
+func WithAllowedHeaders(headers ...string) CORSOption <span class="cov8" title="1">{
+        headerMap := make(map[string]string, len(headers))
+        for _, header := range headers </span><span class="cov8" title="1">{
+                headerMap[header] = ""
+        }</span>
+        <span class="cov8" title="1">return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                cfg.AllowedHeaders = headerMap
+        }</span>
+}
+
+// WithAllowedHeadersAndValues sets the list of allowed headers in the CORSConfig.
+// This function takes a map of string to string, representing the allowed headers and values.
+// The map is merged with the existing AllowedHeaders field in the corsConfig struct.
+func WithAllowedHeadersAndValues(headers map[string]string) CORSOption <span class="cov8" title="1">{
+        return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                for k, v := range headers </span><span class="cov8" title="1">{
+                        cfg.AllowedHeaders[k] = v
+                }</span>
+        }
+}
+
+// WithPreflightHeaders sets the list of headers for preflight requests in the CORSConfig.
+func WithPreflightHeaders(headers map[string]string) CORSOption <span class="cov8" title="1">{
+        return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                cfg.PreflightHeaders = headers
+        }</span>
+}
+
+// WithMaxAge sets the maximum age of a preflight request in seconds in the CORSConfig.
+func WithMaxAge(maxAge int) CORSOption <span class="cov8" title="1">{
+        return func(cfg *corsConfig) </span><span class="cov8" title="1">{
+                cfg.MaxAge = maxAge
+        }</span>
+}
+
+/*
+CORS is a middleware function that adds Cross-Origin Resource Sharing (CORS) headers to the HTTP response.
+
+By default, it sets the Access-Control-Allow-Origin header to "*", which allows any origin to access the resource.
+It also sets the Access-Control-Allow-Methods header to the HTTP methods defined in the Config, and the
+Access-Control-Allow-Headers header to the HTTP headers defined in the Config.
+
+The middleware can be customized by passing in one or more CORSOption values to the constructor. These options
+can be used to configure the allowed origins, methods, headers, and other CORS settings.
+
+Usage:
+
+        // Create a new Router
+        router := muxer.NewRouter()
+
+        // Create a new CORS middleware with default options
+        cors := muxer.CORS()
+
+        // Register a new route with the CORS middleware
+        router.HandleFunc("/api", myHandler).Methods("GET").Middleware(cors)
+
+        // Start the server
+        log.Fatal(http.ListenAndServe(":8080", router))
+
+Alternatively, you can create a custom CORS middleware with specific options:
+
+        // Create a new Router
+        router := muxer.NewRouter()
+
+        // Create a new CORS middleware with custom options
+        cors := muxer.CORS(
+                muxer.WithAllowedOrigins("https://example.com"),
+                muxer.WithAllowedMethods("GET", "POST"),
+                muxer.WithAllowedHeaders("Authorization", "Content-Type"),
+                muxer.WithExposedHeaders("X-Custom-Header"),
+                muxer.WithMaxAge(86400),
+                muxer.WithAllowCredentials(),
+        )
+
+        // Register a new route with the custom CORS middleware
+        router.HandleFunc("/api", myHandler).Methods("GET").Middleware(cors)
+
+        // Start the server
+        log.Fatal(http.ListenAndServe(":8080", router))
+*/
+func CORS(options ...CORSOption) func(http.Handler) http.Handler <span class="cov8" title="1">{
+        cfg := &amp;corsConfig{
+                AllowedHeaders:   make(map[string]string),
+                PreflightHeaders: make(map[string]string),
+        }
+
+        for _, option := range options </span><span class="cov8" title="1">{
+                option(cfg)
+        }</span>
+
+        <span class="cov8" title="1">return func(h http.Handler) http.Handler </span><span class="cov8" title="1">{
+                return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) </span><span class="cov8" title="1">{
+                        origin := r.Header.Get("Origin")
+                        if origin != "" &amp;&amp; contains(cfg.AllowedOrigins, origin) </span><span class="cov8" title="1">{
+                                w.Header().Set("Access-Control-Allow-Origin", origin)
+                        }</span> else<span class="cov8" title="1"> {
+                                // Always set the Access-Control-Allow-Origin header, even if the
+                                // incoming request does not contain an "Origin" header.
+                                w.Header().Set("Access-Control-Allow-Origin", "*")
+                        }</span>
+
+                        <span class="cov8" title="1">if len(cfg.AllowedMethods) &gt; 0 </span><span class="cov8" title="1">{
+                                allowedMethods := strings.Join(cfg.AllowedMethods, ", ")
+                                w.Header().Set("Access-Control-Allow-Methods", allowedMethods)
+                        }</span>
+
+                        <span class="cov8" title="1">if len(cfg.AllowedHeaders) &gt; 0 </span><span class="cov8" title="1">{
+                                allowedHeaders := strings.Join(keys(cfg.AllowedHeaders), ", ")
+                                w.Header().Set("Access-Control-Allow-Headers", allowedHeaders)
+                        }</span>
+
+                        <span class="cov8" title="1">if r.Method == http.MethodOptions </span><span class="cov8" title="1">{
+                                if cfg.MaxAge &gt; 0 </span><span class="cov8" title="1">{
+                                        w.Header().Set("Access-Control-Max-Age", strconv.FormatInt(int64(cfg.MaxAge), 10))
+                                }</span>
+                                <span class="cov8" title="1">for k, v := range cfg.PreflightHeaders </span><span class="cov8" title="1">{
+                                        w.Header().Set(k, v)
+                                }</span>
+                                <span class="cov8" title="1">w.WriteHeader(http.StatusOK)
+                                return</span>
+                        }
+                        <span class="cov8" title="1">h.ServeHTTP(w, r)</span>
+                })
+        }
+}
+
+// keys returns the keys of the given map as a string slice.
+func keys(m map[string]string) []string <span class="cov8" title="1">{
+        keys := make([]string, 0, len(m))
+        for k := range m </span><span class="cov8" title="1">{
+                keys = append(keys, k)
+        }</span>
+        <span class="cov8" title="1">return keys</span>
+}
+
+// contains checks if the given string slice contains the given string.
+func contains(slice []string, s string) bool <span class="cov8" title="1">{
+        for _, elem := range slice </span><span class="cov8" title="1">{
+                if elem == s </span><span class="cov8" title="1">{
+                        return true
+                }</span>
+        }
+        <span class="cov8" title="1">return false</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package middleware
+
+import (
+        "compress/gzip"
+        "io"
+        "net/http"
+        "strings"
+)
+
+/*
+Gzip is a middleware function that returns a new HTTP handler function
+that compresses the response body using gzip encoding if the client accepts it.
+It modifies the response headers to include the 'Content-Encoding' and 'Vary'
+headers, and wraps the response writer with a gzip writer to compress the body.
+
+If the client doesn't support gzip encoding, it just calls the next handler
+in the chain without modifying the response.
+
+Example usage:
+
+r := muxer.NewRouter()
+r.Use(muxer.Gzip())
+
+        r.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+         fmt.Fprintln(w, "Hello, world!")
+        })
+
+http.ListenAndServe(":8080", r)
+*/
+func Gzip(handler http.Handler) http.Handler <span class="cov8" title="1">{
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) </span><span class="cov8" title="1">{
+                if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") </span><span class="cov8" title="1">{
+                        handler.ServeHTTP(w, r)
+                        return
+                }</span>
+                <span class="cov8" title="1">w.Header().Set("Content-Encoding", "gzip")
+                w.Header().Set("Vary", "Accept-Encoding")
+
+                gz := gzip.NewWriter(w)
+                defer gz.Close()
+
+                handler.ServeHTTP(gzipResponseWriter{Writer: gz, ResponseWriter: w}, r)</span>
+        })
+}
+
+// A gzipResponseWriter wraps an http.ResponseWriter and a gzip.Writer
+// to compress the response.
+type gzipResponseWriter struct {
+        io.Writer
+        http.ResponseWriter
+}
+
+func (w gzipResponseWriter) Write(b []byte) (int, error) <span class="cov8" title="1">{
+        return w.Writer.Write(b)
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package middleware
+
+import (
+        "log"
+        "net/http"
+        "runtime/debug"
+)
+
+// RecoveryLogger is an interface used by the RecoveryHandler to log errors.
+type RecoveryLogger interface {
+        Println(v ...interface{})
+}
+
+// recoveryHandler is an HTTP middleware that recovers from a panic, logs the panic,
+// writes http.StatusInternalServerError, and continues to the next handler.
+type recoveryHandler struct {
+        handler    http.Handler
+        logger     RecoveryLogger
+        printStack bool
+}
+
+/*
+RecoveryHandler is a middleware that recovers from a panic, logs the panic,
+writes http.StatusInternalServerError, and continues to the next handler.
+
+Usage:
+
+r := muxer.NewRouter()
+r.Use(middleware.RecoveryHandler(
+
+        myCustomLogger{},
+        true,
+
+))
+
+        r.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+                panic("Unexpected error!")
+        })
+
+http.ListenAndServe(":1123", r)
+
+The RecoveryHandler logs errors and, if printStack is true, also logs a
+stack trace. If printStack is false, no stack trace is logged. If no logger is
+provided, it uses the default Go logger.
+*/
+func RecoveryHandler(logger RecoveryLogger, printStack bool) func(http.Handler) http.Handler <span class="cov8" title="1">{
+        return func(next http.Handler) http.Handler </span><span class="cov8" title="1">{
+                return &amp;recoveryHandler{handler: next, logger: logger, printStack: printStack}
+        }</span>
+}
+
+func (rh *recoveryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        w.WriteHeader(http.StatusInternalServerError)
+                        rh.log(err)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">rh.handler.ServeHTTP(w, r)</span>
+}
+
+func (rh *recoveryHandler) log(v ...interface{}) <span class="cov8" title="1">{
+        if rh.logger != nil </span><span class="cov8" title="1">{
+                rh.logger.Println(v...)
+        }</span> else<span class="cov8" title="1"> {
+                if len(v) &gt; 0 </span><span class="cov8" title="1">{
+                        log.Println(v[0])
+                }</span>
+        }
+
+        <span class="cov8" title="1">if rh.printStack </span><span class="cov8" title="1">{
+                stack := string(debug.Stack())
+                if rh.logger != nil </span><span class="cov8" title="1">{
+                        rh.logger.Println(stack)
+                }</span> else<span class="cov8" title="1"> {
+                        log.Println(stack)
+                }</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package muxer
+
+import (
+        "net/http"
+)
+
+/*
+A RouterOption is a function that sets a configuration option on a Router.
+It takes a reference to a Router and modifies its properties.
+*/
+type RouterOption func(r *Router)
+
+/*
+WithNotFoundHandler option takes a http.Handler that will be set as the
+NotFoundHandler of the Router. This handler will be executed when the
+Router receives a request for an unknown path.
+*/
+func WithNotFoundHandler(handler http.Handler) RouterOption <span class="cov8" title="1">{
+        return func(r *Router) </span><span class="cov8" title="1">{
+                r.NotFoundHandler = handler.(http.HandlerFunc)
+        }</span>
+}
+
+/*
+WithMaxRequestBodySize option sets the maximum size of the request body that
+the Router can handle. This option can be used to prevent denial-of-service
+attacks by limiting the size of the request body.
+*/
+func WithMaxRequestBodySize(size int64) RouterOption <span class="cov8" title="1">{
+        return func(r *Router) </span><span class="cov8" title="1">{
+                r.MaxRequestBodySize = size
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package muxer
+
+import (
+        "net/http"
+        "regexp"
+)
+
+/*
+Route defines a mapping between an HTTP request path and an HTTP request handler.
+It contains the regular expression that matches the request path, the HTTP method,
+the handler to be executed for that request, and the parameter names extracted from the path.
+*/
+type Route struct {
+        path    *regexp.Regexp
+        method  string
+        handler http.Handler
+        params  []string
+}
+
+func (r *Route) match(path string) map[string]string <span class="cov8" title="1">{
+        match := r.path.FindStringSubmatch(path)
+        if match == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">params := make(map[string]string)
+        for i, name := range r.params </span><span class="cov8" title="1">{
+                params[name] = match[i+1]
+        }</span>
+
+        <span class="cov8" title="1">return params</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package muxer
+
+import (
+        "context"
+        "net/http"
+        "regexp"
+        "strings"
+)
+
+type contextKey string
+
+const (
+        paramsKey contextKey = "params"
+)
+
+/*
+Router is an HTTP request multiplexer. It contains the registered routes and middleware functions.
+It implements the http.Handler interface to be used with the http.ListenAndServe function.
+*/
+type Router struct {
+        http.Handler
+
+        routes     []Route
+        middleware []func(http.Handler) http.Handler
+        subrouters map[string]*Router
+
+        NotFoundHandler    http.HandlerFunc
+        MaxRequestBodySize int64
+}
+
+// NewRouter creates a new instance of a Router with optional configuration provided
+// through the RouterOptions
+func NewRouter(options ...RouterOption) *Router <span class="cov8" title="1">{
+        r := &amp;Router{
+                NotFoundHandler: http.HandlerFunc(http.NotFound),
+                subrouters:      make(map[string]*Router),
+        }
+
+        for _, option := range options </span><span class="cov8" title="1">{
+                option(r)
+        }</span>
+
+        <span class="cov8" title="1">return r</span>
+}
+
+/*
+Subrouter returns a new router that will handle requests that match the given attribute value.
+The attribute value can be, for example, a host or path prefix. If a subrouter does not already exist
+for the given attribute value, a new one will be created. The new router will inherit the parent router's
+NotFoundHandler and other settings.
+*/
+func (r *Router) Subrouter(attrValue string) *Router <span class="cov8" title="1">{
+        if _, ok := r.subrouters[attrValue]; !ok </span><span class="cov8" title="1">{
+                // If subrouter doesn't exist for attribute value, create one
+                subrouter := &amp;Router{
+                        NotFoundHandler: r.NotFoundHandler,
+                        middleware:      append([]func(http.Handler) http.Handler{}, r.middleware...),
+                        subrouters:      make(map[string]*Router),
+                }
+                r.subrouters[attrValue] = subrouter
+        }</span>
+        <span class="cov8" title="1">return r.subrouters[attrValue]</span>
+}
+
+/*
+Handle registers a new route with the given method, path and handler.
+
+The method parameter specifies the HTTP method (e.g. GET, POST, PUT, DELETE, etc.) that
+the route should match. If an unsupported method is passed, an error will be returned.
+
+The path parameter specifies the URL path that the route should match. Path parameters
+are denoted by a colon followed by the parameter name (e.g. "/users/:id").
+
+The handler parameter is the HTTP handler function that will be executed when the route
+is matched. The handler function should take an http.ResponseWriter and an *http.Request
+as its parameters.
+*/
+func (r *Router) Handle(method string, path string, handler http.Handler) <span class="cov8" title="1">{
+        // Add route to router
+        route := &amp;Route{
+                path:    regexp.MustCompile("^" + path + "$"),
+                method:  method,
+                handler: handler,
+        }
+        r.routes = append(r.routes, *route)
+}</span>
+
+/*
+HandlerFunc is a convenience method for registering a new route with an HTTP handler function.
+It is similar to the net/http.HandleFunc method, and is provided to make the Router API more familiar
+to users of the net/http package.
+
+The method takes an HTTP method, a path pattern, and an HTTP handler function. The path pattern may
+include named parameters, indicated by a leading colon (e.g. "/users/:id"). The named parameters are
+extracted from the path and added to the request context, where they can be retrieved using the Params
+method of the Router.
+
+The handler function may be provided as an http.HandlerFunc, or as any other function that satisfies
+the http.Handler interface (e.g. a method of a struct that implements ServeHTTP).
+*/
+func (r *Router) HandlerFunc(method, path string, handlerFunc http.HandlerFunc) <span class="cov8" title="1">{
+        r.HandleRoute(method, path, handlerFunc)
+}</span>
+
+/*
+HandleRoute registers a new route with the given HTTP method, path, and handler function.
+It adds the route to the router's list of routes and extracts the named parameters from the path
+using regular expressions.
+
+The method parameter specifies the HTTP method (e.g. GET, POST, PUT, DELETE, etc.) that
+the route should match. If an unsupported method is passed, an error will be returned.
+
+The path parameter specifies the URL path that the route should match. Path parameters
+are denoted by a colon followed by the parameter name (e.g. "/users/:id").
+
+The handler parameter is the HTTP handler function that will be executed when the route
+is matched. The handler function should take an http.ResponseWriter and an *http.Request
+as its parameters.
+
+        Example usage:
+          router := muxer.NewRouter()
+          router.HandleRoute("GET", "/users/:id", func(w http.ResponseWriter, r *http.Request) {
+              // extract the "id" parameter from the URL path using Params()
+              params := router.Params(r)
+              id := params["id"]
+
+              // handle the request
+              // ...
+          })
+
+        If there's an error compiling the regular expression that matches the path, it returns the error.
+*/
+func (r *Router) HandleRoute(method, path string, handler http.HandlerFunc) <span class="cov8" title="1">{
+        // Parse path to extract parameter names
+        paramNames := make([]string, 0)
+        re := regexp.MustCompile(`:([\w-]+)`)
+        path = re.ReplaceAllStringFunc(path, func(m string) string </span><span class="cov8" title="1">{
+                paramName := m[1:]
+                paramNames = append(paramNames, paramName)
+                return `([-\w.]+)`
+        }</span>)
+
+        <span class="cov8" title="1">exactPath := regexp.MustCompile("^" + path + "$")
+
+        r.routes = append(r.routes, Route{
+                method:  method,
+                path:    exactPath,
+                handler: handler,
+                params:  paramNames,
+        })</span>
+}
+
+// HandlerFuncWithMethods is a convenience method for registering a new route with multiple HTTP methods.
+// It is similar to the net/http.HandleFunc method, and is provided to make the Router API more familiar
+// to users of the net/http package.
+//
+// The method takes a slice of HTTP methods, a path pattern, and an HTTP handler function. The path pattern may
+// include named parameters, indicated by a leading colon (e.g. "/users/:id"). The named parameters are
+// extracted from the path and added to the request context, where they can be retrieved using the Params
+// method of the Router.
+func (r *Router) HandlerFuncWithMethods(methods []string, path string, handlerFunc http.HandlerFunc) <span class="cov8" title="1">{
+        for _, method := range methods </span><span class="cov8" title="1">{
+                r.HandlerFunc(method, path, handlerFunc)
+        }</span>
+}
+
+/*
+ServeHTTP dispatches the HTTP request to the registered handler that matches
+the HTTP method and path of the request. It executes the middleware functions
+in reverse order and sets the extracted parameters in the request context.
+If there's no registered route that matches the request, it returns a
+404 HTTP status code.
+*/
+func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) <span class="cov8" title="1">{
+        if r.MaxRequestBodySize &gt; 0 &amp;&amp; req.Body != nil </span><span class="cov8" title="1">{
+                if req.ContentLength &lt;= r.MaxRequestBodySize </span><span class="cov8" title="1">{
+                        req.Body = http.MaxBytesReader(w, req.Body, r.MaxRequestBodySize)
+                }</span> else<span class="cov8" title="1"> {
+                        http.Error(w, "Request body too large", http.StatusRequestEntityTooLarge)
+                        return
+                }</span>
+        }
+
+        // Check subrouters first
+        <span class="cov8" title="1">for prefix, subrouter := range r.subrouters </span><span class="cov8" title="1">{
+                var matched bool
+                switch </span>{
+                case prefix == req.URL.Host:<span class="cov8" title="1">
+                        matched = true</span>
+                case strings.HasPrefix(req.URL.Path, prefix):<span class="cov8" title="1">
+                        matched = true
+                        req.URL.Path = strings.TrimPrefix(req.URL.Path, prefix)</span>
+                }
+
+                <span class="cov8" title="1">if matched </span><span class="cov8" title="1">{
+                        subrouter.ServeHTTP(w, req)
+                        return
+                }</span>
+        }
+
+        <span class="cov8" title="1">var methodMismatch bool
+        for _, route := range r.routes </span><span class="cov8" title="1">{
+                if route.method != req.Method </span><span class="cov8" title="1">{
+                        methodMismatch = true
+                        continue</span>
+                }
+                <span class="cov8" title="1">params := route.match(req.URL.Path)
+                if params == nil </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">ctx := req.Context()
+                ctx = context.WithValue(ctx, paramsKey, params)
+
+                handler := route.handler
+                for i := len(r.middleware) - 1; i &gt;= 0; i-- </span><span class="cov8" title="1">{
+                        handler = r.middleware[i](handler)
+                }</span>
+
+                <span class="cov8" title="1">handler.ServeHTTP(w, req.WithContext(ctx))
+                return</span>
+        }
+
+        <span class="cov8" title="1">if methodMismatch </span><span class="cov8" title="1">{
+                http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">r.NotFoundHandler.ServeHTTP(w, req)</span>
+}
+
+/*
+Params returns the parameter names and values extracted from the request path.
+It extracts the parameters from the request context, returns an empty map if
+there are no parameters found.
+*/
+func (r *Router) Params(req *http.Request) map[string]string <span class="cov8" title="1">{
+        params := req.Context().Value(paramsKey)
+        if p, ok := params.(map[string]string); ok </span><span class="cov8" title="1">{
+                return p
+        }</span>
+        <span class="cov8" title="1">return make(map[string]string)</span>
+}
+
+/*
+Use registers middleware functions that will be executed before the main handler.
+It chains the middleware functions to create a new handler that executes them in
+the given order before executing the main handler.
+*/
+func (r *Router) Use(middleware ...func(http.Handler) http.Handler) <span class="cov8" title="1">{
+        r.middleware = append(r.middleware, middleware...)
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
